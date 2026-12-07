@@ -472,7 +472,7 @@ textarea.copytxt { width: 100%; min-height: 150px; font: 500 11.5px/1.45 var(--f
 
     <section class="sec" aria-labelledby="h-truss" id="sec-truss">
       <h2 id="h-truss">Trusses, Feb 2027 rig</h2>
-      <p class="note full-only">Layout set 16 Nov. The 50′ lighting truss hangs just downstage of the beam at a fixed 30′ trim. Three pairs of 20′ trusses sit in the 5′ between the beam and Screen 1, 1′-6″ apart on center. Across the stage they sit 32′, 19′ and 6′ apart at center, downstage to upstage, the middle pair halfway between the other two. They open at 29′, 27′-6″ and 26′, downstage to upstage. Screen 1 hangs from its own 60′ truss, with a 1′ corner block at each end and a truss leg from each block down to the deck. That frame moves with Screen 1’s sliders, and the outer two of its nine hang points sit on the corner blocks. A 10′ truss flies level along each house side wall, 2′-6″ in from the wall, at a fixed 18′ trim, placed so that in the Floor camera shot it sits just above the presenter’s head. Vello LED Storm 4000 IP fixtures, all facing the house: 15 stacked with no gaps on the outside front chord of each Screen 1 leg, the top one level with the top of the screen, and 8 evenly spaced under the upstage bottom chord of each 20′ truss. Each slider sets one pick point’s trim, the bottom of the truss above the deck. Uneven points tilt the truss without stretching it, so its ends swing in and the chains lean slightly; two points can differ by no more than their spacing along the truss. Green dots are the 600 lb hang points.</p>
+      <p class="note full-only">Layout set 16 Nov. The 50′ lighting truss hangs just downstage of the beam at a fixed 30′ trim. Three pairs of 20′ trusses sit in the 5′ between the beam and Screen 1, 1′-6″ apart on center. Across the stage they sit 32′, 19′ and 6′ apart at center, downstage to upstage, the middle pair halfway between the other two. They open at 29′, 27′-6″ and 26′, downstage to upstage. Screen 1 hangs from its own 60′ truss, with a 1′ corner block at each end and a truss leg from each block down to the deck. That frame moves with Screen 1’s sliders, and the outer two of its nine hang points sit on the corner blocks. A 10′ truss flies level along each house side wall, 2′-6″ in from the wall, at a fixed 18′ trim, placed so that in the Floor camera shot it sits just above the presenter’s head. Vello LED Storm 4000 IP fixtures, all facing the house: 15 stacked with no gaps on the outside front chord of each Screen 1 leg, the top one level with the top of the screen, and 8 evenly spaced under the upstage bottom chord of each 20′ truss. Each slider sets one pick point’s trim, the bottom of the truss above the deck. Uneven points tilt the truss without stretching it, so its ends swing in and the chains lean slightly; two points can differ by no more than their spacing along the truss. The 20′ trusses come down as low as 2′ above the deck; a tilted one stops when its low end reaches 2′. Green dots are the 600 lb hang points.</p>
       <div id="trussCtl"></div>
       <p class="read full-only" id="t-read"></p>
     </section>
@@ -1185,38 +1185,45 @@ for (const c of CAMS.filter(k => k.tilts)) {
 /* =====================================================================================
    5. SCREENS
    ===================================================================================== */
-// Pixel map: the full map is one 12640 × 2560 file for every LED surface. Rectangles are [x, y, w, h] in map
-// pixels and must match make_pixel_map_template.py. The three screens sit in one plane with an air gap of no LED
-// between Screen 1 and each side screen (Brian, 18 Oct): 5'-8½" in the working layout, 560 px. Riser wraps are
-// ROE JT3.1 500 mm half panels (160 px each, Solotech quote), five panels on every end and ten across each front.
-// They read left to right as seen from the house and sit centered under Screen 1, keys and drums meeting on its
-// centerline.
+// Pixel map: the full map is one 12640 × 2560 file for every LED surface, pixel for pixel with the LED. Brian, 6 Dec:
+// it stays native until the screens are installed and tested. The fallback, if playback can't drive it, is MAP_K = 0.7:
+// every surface at 70% (a panel 112 px, full map 8848 × 1792), two DCI 4K outputs, the MX2000 Pro scaling it all up by
+// 10/7; the "On the screens" text would change with it. Rectangles are [x, y, w, h] in map pixels and must match
+// make_pixel_map_template.py (its K). The three screens sit in one plane with an air gap of no LED between Screen 1
+// and each side screen (Brian, 18 Oct): 5'-8½" in the working layout, 560 px. Riser wraps are ROE JT3.1 500 mm half
+// panels (160 px each, Solotech quote), five panels on every end and ten across each front. They read left to right
+// as seen from the house and sit centered under Screen 1, keys and drums meeting on its centerline.
 // sizes: the files a designer can load, listed under the drawing in "On the screens". Each is the map cropped to
 // start at map x `x`; a surface fills only when it sits wholly inside the crop, and the rest go dark. The first maps
 // (15 Oct) had no gaps; those two sizes still load, sliced as they were drawn.
-const MAP_GAP = 560;
-function mapRegions(gap) {
-  const s1 = 2880 + gap, s3 = s1 + 5760 + gap, rx = s1 - 320;
+const MAP_K = 1;   // map pixels per LED pixel
+function mapRegions(gap, k) {   // gap in map pixels; k map pixels per LED pixel
+  const m = v => Math.round(v * k);
+  const W2 = m(2880), W1 = m(5760), SH = m(2400), END = m(800), FRONT = m(1600), PANEL = m(160);
+  const s1 = W2 + gap, s3 = s1 + W1 + gap, rx = s1 - m(320);
   return {
-    left: [0, 0, 2880, 2400], center: [s1, 0, 5760, 2400], right: [s3, 0, 2880, 2400],
-    keysOuter: [rx, 2400, 800, 160], keysFront: [rx + 800, 2400, 1600, 160], keysInner: [rx + 2400, 2400, 800, 160],
-    drumsInner: [rx + 3200, 2400, 800, 160], drumsFront: [rx + 4000, 2400, 1600, 160], drumsOuter: [rx + 5600, 2400, 800, 160],
+    left: [0, 0, W2, SH], center: [s1, 0, W1, SH], right: [s3, 0, W2, SH],
+    keysOuter: [rx, SH, END, PANEL], keysFront: [rx + END, SH, FRONT, PANEL], keysInner: [rx + END + FRONT, SH, END, PANEL],
+    drumsInner: [rx + 2 * END + FRONT, SH, END, PANEL], drumsFront: [rx + 3 * END + FRONT, SH, FRONT, PANEL],
+    drumsOuter: [rx + 3 * END + 2 * FRONT, SH, END, PANEL],
   };
 }
-const MAP_W = 2 * 2880 + 5760 + 2 * MAP_GAP;
-const PIXMAP = {
-  regions: mapRegions(MAP_GAP),
-  sizes: [
-    { w: MAP_W, h: 2560, x: 0, fills: 'all three screens and both riser wraps' },
-    { w: MAP_W, h: 2400, x: 0, fills: 'all three screens' },
-    { w: 6400, h: 2560, x: 2880 + MAP_GAP - 320, fills: 'Screen 1 and both riser wraps' },
-    { w: 5760, h: 2400, x: 2880 + MAP_GAP, fills: 'Screen 1' },
-  ],
-  legacy: [
-    { w: 11520, h: 2560, x: 0, fills: 'all three screens and both riser wraps', regions: mapRegions(0) },
-    { w: 11520, h: 2400, x: 0, fills: 'all three screens', regions: mapRegions(0) },
-  ],
-};
+const PIXMAP = { regions: mapRegions(Math.round(560 * MAP_K), MAP_K) };
+const MAP_W = PIXMAP.regions.right[0] + PIXMAP.regions.right[2], MAP_SH = PIXMAP.regions.center[3];
+const MAP_H = MAP_SH + PIXMAP.regions.keysOuter[3], MAP_RX = PIXMAP.regions.keysOuter[0];
+const MAP_STRIP = PIXMAP.regions.drumsOuter[0] + PIXMAP.regions.drumsOuter[2] - MAP_RX;
+PIXMAP.sizes = [
+  { w: MAP_W, h: MAP_H, x: 0, fills: 'all three screens and both riser wraps' },
+  { w: MAP_W, h: MAP_SH, x: 0, fills: 'all three screens' },
+  { w: MAP_STRIP, h: MAP_H, x: MAP_RX, fills: 'Screen 1 and both riser wraps' },
+  { w: PIXMAP.regions.center[2], h: MAP_SH, x: PIXMAP.regions.center[0], fills: 'Screen 1' },
+];
+PIXMAP.legacy = [
+  { w: 11520, h: 2560, x: 0, fills: 'all three screens and both riser wraps', regions: mapRegions(0, 1) },
+  { w: 11520, h: 2400, x: 0, fills: 'all three screens', regions: mapRegions(0, 1) },
+];
+// on a scaled map (MAP_K < 1): a listed size at full LED resolution, which fills like the scaled file
+PIXMAP.fullRes = (w, h) => MAP_K < 1 && PIXMAP.sizes.find(s => w === Math.round(s.w / MAP_K) && h === Math.round(s.h / MAP_K));
 let content = 'layout';
 let showImg = null, showSize = null;   // the loaded file and the PIXMAP.sizes entry it fills
 let fileKind = null;                   // 'image' or 'video': whichever was loaded last
@@ -2138,6 +2145,18 @@ const SLIDERS = [
 ];
 // One slider per pick point, plus an "All points" slider per truss; a fixed truss gets a plain row instead
 const trussCtl = document.getElementById('trussCtl');
+// The 20' trusses fly as low as 2' above the deck (Brian, 6 Dec; it was 8'). A tilted truss stops when its low end,
+// past its lower end pick, reaches 2', so no part of it goes lower and its fixtures stay clear of the deck.
+const TRUSS_FLOOR = 2;
+function floorClamp(t, i, v) {   // the trim allowed at end pick i, given the other end pick's
+  const p = t.picks, n = p.length - 1;
+  if (!n || (i !== 0 && i !== n)) return v;   // the end picks set the tilt (trussPose)
+  const [e0, e1] = span(t), s = p[n] - p[0], b = TRIM[t.id][i ? 0 : n];
+  const oi = i ? e1 - p[n] : p[0] - e0, ob = i ? p[0] - e0 : e1 - p[n];   // overhang past this pick and past the other
+  // lower here, this end dips: v - oi (b - v) / s >= floor; higher here, the far end dips: b - ob (v - b) / s >= floor
+  const lo = (TRUSS_FLOOR * s + oi * b) / (s + oi), hi = ob > 0 ? b + (b - TRUSS_FLOOR) * s / ob : Infinity;
+  return Math.min(hi, Math.max(lo, v));
+}
 function syncTrussSliders() {
   for (const t of TRUSSES) {
     if (t.follows || t.fixed) continue;
@@ -2173,7 +2192,7 @@ for (const t of TRUSSES) {
     w.className = cls ? `ctl ${cls}` : 'ctl';
     lab.htmlFor = id; lab.textContent = label;
     out.id = `${id}-o`; out.htmlFor = id;
-    Object.assign(inp, { type: 'range', id, min: 8, max: 34, step: 0.25 });
+    Object.assign(inp, { type: 'range', id, min: TRUSS_FLOOR, max: 34, step: 0.25 });
     w.append(lab, out, inp);
     pts.append(w);
     return inp;
@@ -2186,7 +2205,7 @@ for (const t of TRUSSES) {
       // a rigid truss tilts no further than straight down, so no two points differ by more than their spacing along it
       let v = parseFloat(e.target.value);
       t.picks.forEach((p, j) => { if (j !== i) v = Math.min(TRIM[t.id][j] + Math.abs(p - y), Math.max(TRIM[t.id][j] - Math.abs(p - y), v)); });
-      TRIM[t.id][i] = v;
+      TRIM[t.id][i] = floorClamp(t, i, v);
       apply();
     });
   });
@@ -2348,12 +2367,14 @@ document.getElementById('pixmapFile').addEventListener('change', e => {
   img.onload = () => {
     const w = img.naturalWidth, h = img.naturalHeight, off = s => Math.abs(Math.log(w / h * s.h / s.w));
     const exact = PIXMAP.sizes.find(s => s.w === w && s.h === h), first = PIXMAP.legacy.find(s => s.w === w && s.h === h);
+    const full = !exact && !first && PIXMAP.fullRes(w, h);
     showImg = img;
     fileKind = 'image';
-    showSize = exact || first || PIXMAP.sizes.reduce((a, s) => off(s) < off(a) ? s : a);
+    showSize = exact || first || full || PIXMAP.sizes.reduce((a, s) => off(s) < off(a) ? s : a);
     const scaled = off(showSize) < 0.005;
     el.textContent = exact ? ''
       : first ? `This ${w} × ${h} file is on the first map, which had no gaps between the screens. It still fills ${first.fills} as drawn. Build new files on the ${MAP_W}-wide template.`
+      : full ? `This ${w} × ${h} file is at the screens' full LED resolution. It fills ${full.fills} here, scaled to the ${Math.round(MAP_K * 100)}% map, but playback runs at ${Math.round(MAP_K * 100)}%: export it at ${full.w} × ${full.h}.`
       : `This file is ${w} × ${h}, not one of the sizes listed below, so it was ${scaled ? 'scaled' : 'stretched'} to fill ${showSize.fills}.${scaled ? '' : ' Expect distortion.'}`;
     el.hidden = !!exact;
     fileButton('image');
